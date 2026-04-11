@@ -1,0 +1,17 @@
+fastapi
+uvicorn
+pymongo
+python-jose
+passlib
+bcrypt
+python-multipart
+pillow
+numpy
+tensorflow
+pydantic
+email-validator
+requests
+python-dotenv
+pydantic-settings
+twilio
+openai

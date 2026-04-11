@@ -1,0 +1,1 @@
+# Chatbox module for AI agricultural assistant
