@@ -88,7 +88,7 @@
 
 #### 1. Create Virtual Environment
 ```bash
-cd "a:\krishi vision\Krishi Backend 3.0"
+cd "a:\krishi vision\Krishi Backend"
 python -m venv venv
 venv\Scripts\activate
 ```
@@ -97,6 +97,7 @@ venv\Scripts\activate
 ```bash
 pip install -r requirements.txt
 ```
+
 
 #### 3. Setup Environment Variables
 Copy `.env.example` to `.env` and configure:
@@ -150,7 +151,7 @@ static const String baseUrl = "http://YOUR_PC_IP:8000";
 
 #### 2. Run Flutter App
 ```bash
-cd "a:\krishi vision\krishi_vision_3"
+cd "a:\krishi vision\krishi frontend"
 flutter pub get
 flutter run
 ```
@@ -223,34 +224,6 @@ flutter run
 3. **Monitoring & Logging**
    - Setup error tracking (e.g., Sentry)
    - Add structured logging
-
-### Automated Training Completion System
-
-The system now includes automated post-training setup that runs when training completes:
-
-**Files Created:**
-- `model/post_training_setup.py` - Automated setup script
-- `model/check_training_status.py` - Manual status checker
-- `model/auto_complete_training.ps1` - PowerShell monitor
-- `model/auto_complete_training.bat` - Batch file monitor
-
-**What Happens Automatically:**
-1. ✅ Model validation (size, loading, classes)
-2. ✅ Prediction system testing
-3. ✅ API endpoint verification
-4. ✅ Documentation updates
-5. ✅ Training summary generation
-6. ✅ System readiness confirmation
-
-**Check Training Status:**
-```bash
-cd "a:\krishi vision\Krishi Backend 3.0\model"
-python check_training_status.py
-```
-
-**Expected Training Time:** 6-9 hours total
-- Phase 1 (10 epochs): ~2-3 hours
-- Phase 2 (20 epochs): ~4-6 hours
 
 ---
 
