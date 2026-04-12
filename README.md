@@ -1,6 +1,6 @@
-# 🌾 Krishi Vision 3.0
+# 🌾 Krishi Vision 3.0 - AI-Powered Agricultural Assistant
 
-An **AI-powered agricultural platform** that helps farmers diagnose plant diseases, get weather updates, and receive fertilizer recommendations using machine learning and mobile technology.
+**An intelligent mobile application that empowers Indian farmers with AI-driven disease detection, weather forecasting, chatbot support, and personalized agricultural recommendations.**
 
 ![Status](https://img.shields.io/badge/Status-Active%20Development-green)
 ![Python](https://img.shields.io/badge/Backend-Python%203.9+-blue)
