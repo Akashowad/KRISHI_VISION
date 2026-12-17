@@ -1,0 +1,50 @@
+services:
+  - type: keyvalue
+    name: krishi-vision-redis
+    region: oregon
+    plan: starter
+    ipAllowList: []
+
+  - type: web
+    name: krishi-vision-api
+    runtime: python
+    region: oregon
+    plan: starter
+    rootDir: Krishi Backend
+    buildCommand: pip install -r requirements-render.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_NAME
+        value: krishi_vision
+      - key: SECRET_KEY
+        generateValue: true
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: krishi-vision-redis
+          property: connectionString
+      - key: MONGO_URL
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://krishi-vision.vercel.app
+      - key: FRONTEND_URL
+        value: https://krishi-vision.vercel.app
+      - key: FIREBASE_PROJECT_ID
+        value: krishi-vision-3b1bd
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_PHONE_NUMBER
+        sync: false
+      - key: WEATHER_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

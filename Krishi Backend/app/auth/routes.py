@@ -1,8 +1,9 @@
-from fastapi import APIRouter, HTTPException, Depends, Body
+from fastapi import APIRouter, HTTPException, Depends, Body, BackgroundTasks
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
 from jose import jwt, JWTError
 from datetime import datetime
+import os
 
 from app.models.user_model import UserRegister
 from app.database.mongodb import get_db
@@ -21,10 +22,11 @@ from app.auth.token_service import (
 )
 
 # OTP system
-from app.auth.otp_store import generate_otp, verify_otp
+from app.auth.otp_store import generate_otp, verify_otp, _send_sms_blocking
+from app.auth.firebase_admin import verify_firebase_token
 
 
-router = APIRouter(prefix="/auth", tags=["Auth"])
+router = APIRouter(tags=["Auth"])
 
 # =====================================================
 # REQUEST MODELS
@@ -111,11 +113,38 @@ def login(form_data: OAuth2PasswordRequestForm = Depends()):
 # =====================================================
 
 @router.post("/send-otp")
-def send_otp(data: SendOTPRequest):
+async def send_otp(data: SendOTPRequest, background_tasks: BackgroundTasks):
+    db = get_db()
+    users = db["users"]
+
+    users.update_one(
+        {"phone": data.phone},
+        {
+            "$set": {
+                "name": data.name,
+                "phone": data.phone,
+                "auth_type": "otp",
+                "updated_at": datetime.utcnow()
+            },
+            "$setOnInsert": {
+                "email": "",
+                "location": "",
+                "picture": "",
+                "crops": [],
+                "language": "English",
+                "created_at": datetime.utcnow()
+            }
+        },
+        upsert=True
+    )
 
     otp = generate_otp(data.phone)
+    
+    # Send SMS in background (non-blocking)
+    background_tasks.add_task(_send_sms_blocking, data.phone, otp)
 
-    print(f"✅ OTP for {data.phone}: {otp}")
+    if os.getenv("APP_ENV", "development").strip().lower() != "production":
+        print(f"[OK] OTP generated for {data.phone}: {otp}")
 
     return {
         "message": "OTP sent successfully",
@@ -134,6 +163,20 @@ def verify_otp_api(data: VerifyOTPRequest):
         raise HTTPException(status_code=400, detail="Invalid OTP")
 
     db = get_db()
+    users = db["users"]
+
+    if not users.find_one({"phone": data.phone}):
+        users.insert_one({
+            "name": "Farmer",
+            "email": "",
+            "phone": data.phone,
+            "location": "",
+            "picture": "",
+            "crops": [],
+            "language": "English",
+            "auth_type": "otp",
+            "created_at": datetime.utcnow()
+        })
 
     access_token = create_access_token({"sub": data.phone})
     refresh_token = create_refresh_token({"sub": data.phone})
@@ -156,25 +199,7 @@ def verify_otp_api(data: VerifyOTPRequest):
 # GOOGLE LOGIN
 # =====================================================
 
-def verify_firebase_token(id_token: str):
-    """
-    Verify Firebase ID token.
-    In production, validate with Firebase Admin SDK.
-    For now, extract claims directly.
-    """
-    try:
-        # Decode without verification (for demo)
-        # In production, use firebase_admin.auth.verify_id_token()
-        payload = jwt.decode(id_token, options={"verify_signature": False})
-        
-        return {
-            "uid": payload.get("sub", payload.get("uid")),
-            "email": payload.get("email"),
-            "name": payload.get("name"),
-            "picture": payload.get("picture")
-        }
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Invalid Firebase token: {str(e)}")
+# Removed insecure verify_firebase_token - now in firebase_admin.py with proper verification
 
 @router.post("/google-login")
 def google_login(data: dict = Body(...)):
@@ -183,7 +208,7 @@ def google_login(data: dict = Body(...)):
     if not id_token:
         raise HTTPException(status_code=400, detail="Token missing")
     
-    # Verify Firebase token and extract user info
+    # Verify Firebase token and extract user info (secure)
     firebase_user = verify_firebase_token(id_token)
     user_id = firebase_user["uid"]
     
@@ -301,6 +326,8 @@ def user_profile(current_user: str = Depends(get_current_user)):
     user_doc = users.find_one({"firebase_uid": current_user})
     if not user_doc:
         user_doc = users.find_one({"email": current_user})
+    if not user_doc:
+        user_doc = users.find_one({"phone": current_user})
     
     if not user_doc:
         raise HTTPException(status_code=404, detail="User not found")

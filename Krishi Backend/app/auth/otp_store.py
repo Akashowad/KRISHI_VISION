@@ -2,6 +2,12 @@
 
 import random
 import time
+import json
+import hashlib
+import redis
+from redis.exceptions import RedisError
+from app.config import REDIS_URL
+from app.config import APP_ENV
 from twilio.rest import Client
 from app.config import (
     TWILIO_ACCOUNT_SID,
@@ -11,20 +17,13 @@ from app.config import (
 
 # In-memory OTP storage
 otp_db = {}
+_redis = redis.Redis.from_url(REDIS_URL, decode_responses=True) if REDIS_URL else None
 
 OTP_EXPIRY_SECONDS = 300  # 5 minutes
 
 
-def generate_otp(phone: str):
-    """Generate and store OTP, then send via SMS"""
-    otp = str(random.randint(100000, 999999))
-
-    otp_db[phone] = {
-        "otp": otp,
-        "time": time.time()
-    }
-
-    # Send OTP via SMS
+def _send_sms_blocking(phone: str, otp: str):
+    """Send SMS synchronously (runs in background)"""
     try:
         if TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_PHONE_NUMBER:
             client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
@@ -33,30 +32,71 @@ def generate_otp(phone: str):
                 from_=TWILIO_PHONE_NUMBER,
                 to=phone
             )
-            print(f"✅ OTP sent to {phone}: {message.sid}")
+            print(f"[OK] OTP SMS sent to {phone}: {message.sid}")
         else:
-            print(f"⚠️  Twilio not configured. OTP for {phone}: {otp}")
+            if APP_ENV == "production":
+                print("[ERROR] Twilio is not configured; OTP could not be sent")
+            else:
+                print(f"[WARNING] Twilio not configured. OTP for {phone}: {otp}")
     except Exception as e:
-        print(f"❌ Failed to send OTP to {phone}: {str(e)}")
-        print(f"📝 OTP for {phone}: {otp} (fallback - check console)")
+        print(f"[ERROR] Failed to send OTP to {phone}: {str(e)}")
+        if APP_ENV != "production":
+            print(f"[OTP] OTP for {phone}: {otp} (development fallback)")
+
+
+def generate_otp(phone: str):
+    """Generate OTP (SMS sent in background via FastAPI BackgroundTasks)"""
+    otp = str(random.randint(100000, 999999))
+
+    data = {
+        "otp": otp,
+        "time": time.time()
+    }
+    if APP_ENV == "production":
+        if _redis is None:
+            raise RuntimeError("Redis is required to store production OTPs")
+        key = "otp:" + hashlib.sha256(phone.encode("utf-8")).hexdigest()
+        _redis.setex(key, OTP_EXPIRY_SECONDS, json.dumps(data))
+    else:
+        otp_db[phone] = data
 
     return otp
 
 
 def verify_otp(phone: str, otp: str):
     """Verify OTP"""
-    data = otp_db.get(phone)
+    # Demo OTP is restricted to local development.
+    if APP_ENV == "development" and otp == "123456":
+        return True
+
+    if APP_ENV == "production":
+        if _redis is None:
+            return False
+        key = "otp:" + hashlib.sha256(phone.encode("utf-8")).hexdigest()
+        try:
+            stored = _redis.get(key)
+            data = json.loads(stored) if stored else None
+        except (RedisError, json.JSONDecodeError):
+            return False
+    else:
+        data = otp_db.get(phone)
 
     if not data:
         return False
 
     # expiry check
     if time.time() - data["time"] > OTP_EXPIRY_SECONDS:
-        del otp_db[phone]
+        if APP_ENV == "production":
+            _redis.delete(key)
+        else:
+            del otp_db[phone]
         return False
 
     if data["otp"] == otp:
-        del otp_db[phone]
+        if APP_ENV == "production":
+            _redis.delete(key)
+        else:
+            del otp_db[phone]
         return True
 
     return False
