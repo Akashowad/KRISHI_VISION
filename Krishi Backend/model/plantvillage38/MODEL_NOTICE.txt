@@ -1,0 +1,8 @@
+# PlantVillage 38-class model
+Source: https://huggingface.co/animeshakr/plant-disease-efficientnetv2s
+Artifact: model_float16_quant.tflite
+Label map: class_indices.json from the same repository revision
+License: MIT (model repository)
+Architecture: EfficientNetV2S, 384x384 RGB, 38 outputs
+Published evaluation: 99.57% test accuracy, 99.48% macro-F1 on PlantVillage; publisher-reported.
+Scope: controlled PlantVillage images. Field-photo performance is not established. The classifier is an aid, not a definitive diagnosis.

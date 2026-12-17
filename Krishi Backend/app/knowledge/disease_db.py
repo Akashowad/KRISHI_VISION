@@ -17,6 +17,12 @@ DISEASE_DATABASE = {
         "medicine": "Sulfur or copper-based fungicide",
         "prevention": "Remove nearby cedar hosts, improve airflow, and use resistant varieties."
     },
+    "Apple___healthy": {
+        "description": "The apple leaf appears healthy with no visible disease symptoms.",
+        "solution": "No disease treatment is indicated. Continue routine orchard care.",
+        "medicine": "None",
+        "prevention": "Monitor new growth and maintain good airflow around the canopy."
+    },
     "Blueberry___healthy": {
         "description": "The blueberry leaf is healthy and shows no disease signs.",
         "solution": "No treatment required.",
